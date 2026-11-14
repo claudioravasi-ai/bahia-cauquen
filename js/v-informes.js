@@ -45,7 +45,7 @@
 
 /* ---------- los correos, por destinatario ---------- */
 const CORREO_GRUPOS = [
-  ['admin', 'Administración', 'shield', ['informe-admin', 'parte-turno', 'aviso-admin']],
+  ['admin', 'Administración', 'shield', ['informe-admin', 'resumen-dia', 'parte-turno', 'aviso-admin']],
   ['supGarita', 'Supervisión de garita', 'eye', ['informe-servicio']],
   ['supPolicia', 'Supervisión de policía', 'moon', ['informe-policia']],
   ['policia', 'Policías', 'shield', ['policia-servicio']],
@@ -412,6 +412,65 @@ REGLAS.push({ id:'informe-admin', n:'Día 1 → informe mensual del barrio a la 
     const prev = mesAnterior(hoy.slice(0, 7)), para = s.config.adminEmail; if (!para) return 0;
     return marca(s, 'informe-admin-' + prev, () => { setTimeout(() => { cerrarBolsa(prev); mandarInformeAdmin(prev, para).then(r => console.info('Informe mensual del barrio', prev, r)); }, 0); });
   } });
+
+/* =========================================================
+   RESUMEN DEL DÍA (14-11-2026, pedido de Claudio)
+   Desde el 02-11 el parte de cada turno ya no sale solo (eran 3 correos por
+   día). En su lugar, UNO a las 7:00 con el día de ayer: los turnos con sus
+   guardias, ingresos y novedades, la policía con sus rondas y lo que pasó
+   (SOS, rondas incompletas, agradecimientos). Lo manda el primer equipo de
+   la garita o de la Administración que esté prendido desde las 7 (marca
+   compartida: sale una sola vez). Se apaga en Ajustes → Correo.
+   ========================================================= */
+function resumenDiaDatos(dia){
+  const ini = fechaDe(dia).getTime(), fin = fechaDe(sumarDias(dia, 1)).getTime();
+  const turnos = registrosTurno().filter(t => t.at >= ini && t.at < fin).sort((a, b) => a.at - b.at);
+  const lineas = aLista(Store.s.bitacora).filter(b => b && b.at >= ini && b.at < fin && b.tipo !== 'turno');
+  const cuenta = re => lineas.filter(b => re.test(b.texto || '')).length;
+  /* La policía de la noche de ayer: entró ayer (aunque haya salido hoy a la mañana). */
+  const pols = serviciosPolicia().filter(sv => sv.entra >= ini && sv.entra < fin).sort((a, b) => a.entra - b.entra);
+  const rondas = pols.reduce((a, sv) => a + sv.rondas.length, 0), incompletas = pols.reduce((a, sv) => a + sv.rondas.filter(r => r.incompleta).length, 0);
+  const sos = lineas.filter(b => /^SOS/.test(b.texto || '')).sort((a, b) => a.at - b.at);
+  const grs = typeof Gracias !== 'undefined' ? Gracias.todas().filter(x => x.at >= ini && x.at < fin).sort((a, b) => a.at - b.at) : [];
+  return { dia, turnos, lineas, pols, rondas, incompletas, sos, grs, ingresos:cuenta(/^Ingreso/), egresos:cuenta(/^Egreso/) };
+}
+function resumenDiaHtml(d){
+  const fila = (a, b) => `<tr><td style="padding:3px 10px 3px 0;color:#6c7d7a;white-space:nowrap;vertical-align:top">${a}</td><td style="padding:3px 0">${b}</td></tr>`;
+  const turno = t => { const fin = t.cerradoAt || Date.now(), ls = d.lineas.filter(b => b.at >= t.at && b.at <= fin + MIN);
+    const n = re => ls.filter(b => re.test(b.texto || '')).length, v = typeof vistoDe === 'function' ? vistoDe(t.id) : null;
+    return `<div style="padding:8px 0;border-bottom:1px solid #edf2f1"><b>Turno ${esc(t.turno)}</b> · ${hora(t.at)} a ${t.cerradoAt ? hora(t.cerradoAt) + ' h' : 'sigue abierto'} · ${esc(aLista(t.guardias).join(', ') || 'sin guardias anotados')}
+      <div style="color:#56706c;font-size:13px">${plural(n(/^Ingreso/), 'ingreso')} · ${plural(n(/^Egreso/), 'egreso')} · ${plural(ls.length, 'anotación', 'anotaciones')}${v ? ` · supervisión: ${v.estado === 'obs' ? 'con observaciones' : 'sin observaciones'}` : ''}</div>
+      ${t.notaCierre ? `<div style="margin-top:4px;padding:6px 10px;border-radius:8px;background:#fff7e6;white-space:pre-wrap"><b>Novedades:</b> ${esc(t.notaCierre)}</div>` : ''}</div>`; };
+  const pol = sv => `<div style="padding:6px 0;border-bottom:1px solid #edf2f1"><b>${esc(sv.nombre)}</b>${esc(pnCargoMat(sv, '', ' · '))} · ${hora(sv.entra)} a ${sv.sale ? hora(sv.sale) + ' h' : 'sigue en el barrio'}
+    <div style="color:#56706c;font-size:13px">${plural(sv.rondas.length, 'ronda')}${sv.rondas.some(r => r.incompleta) ? ` · <b style="color:#c9302c">${plural(sv.rondas.filter(r => r.incompleta).length, 'incompleta', 'incompletas')}</b>` : ''}</div></div>`;
+  const novedades = [...d.sos.map(b => fila(hora(b.at) + ' h', `<b style="color:#c9302c">${esc(b.texto)}</b>`)),
+    ...(d.incompletas ? [fila('Rondas', `<b style="color:#c9302c">${plural(d.incompletas, 'ronda incompleta', 'rondas incompletas')}</b>`)] : [])];
+  return Correo.plantilla('Resumen del día', `
+    ${Correo.sector('Lo que hay que mirar', novedades.length ? `<table style="border-collapse:collapse;font-size:13px">${novedades.join('')}</table>` : 'Sin SOS ni rondas incompletas. Un día tranquilo.', novedades.length ? '#c9302c' : '#1b8f5a')}
+    ${Correo.sector('Los turnos de la garita', d.turnos.length ? d.turnos.map(turno).join('') : 'No se abrió ningún turno.')}
+    ${Correo.sector('Policía contratada', d.pols.length ? d.pols.map(pol).join('') : 'No hubo servicio de policía.', '#2a3f8a')}
+    ${d.grs.length && typeof graciasCorreoHtml === 'function' ? Correo.sector('💛 Agradecimientos de los vecinos', graciasCorreoHtml(d.grs), '#c0265b') : ''}
+    <p style="font-size:12px;color:#6c7d7a;margin:0;text-align:center">Un solo correo por día, a las 7:00, en lugar del parte de cada turno. El detalle completo de cada turno está en la app, en Turnos. Tiene datos personales: es para uso interno de la Administración (Ley 25.326, art. 10).</p>`,
+    { texto:'Ver los turnos', url:urlApp('turnos') },
+    { bajada:fechaLarga(d.dia).replace(/^./, c => c.toUpperCase()), datos:[[d.ingresos, 'Ingresos'], [d.egresos, 'Egresos'], [d.rondas, 'Rondas', '#2a3f8a'], [d.sos.length, 'SOS', d.sos.length ? '#c9302c' : '#1b8f5a']] });
+}
+async function mandarResumenDia(dia, { avisar = false } = {}){
+  const para = Store.s.config.adminEmail;
+  if (!para){ if (avisar) toast('Falta el correo de la Administración en Ajustes', 'mail'); return { ok:false }; }
+  const r = await Correo.enviarDetalle({ para, asunto:`Resumen del día · ${fechaCorta(dia)} · Barrio ${Store.s.config.nombre}`, html:resumenDiaHtml(resumenDiaDatos(dia)), tipo:'resumen-dia' });
+  if (avisar) toast(r.ok ? `El resumen salió por correo a ${para}` : 'No salió por correo: ' + r.error, r.ok ? 'mail' : 'alert');
+  return r;
+}
+REGLAS.push({ id:'resumen-dia', n:'7:00 → resumen del día anterior a la Administración',
+  d:'Un solo correo por día con lo de ayer: los turnos de la garita con sus novedades, la policía con sus rondas, los SOS y los agradecimientos. Reemplaza al parte de cada turno (3 correos por día).',
+  run(s, hoy){
+    if (!(esGuardia() || esAdmin()) || new Date().getHours() < 7 || !s.config.adminEmail) return 0;
+    const dia = sumarDias(hoy, -1);
+    if (!registrosTurno().some(t => isoDe(new Date(t.at)) === dia)) return 0;
+    return marca(s, 'resumen-dia-' + dia, () => { setTimeout(() => mandarResumenDia(dia).then(r => console.info('Resumen del día', dia, r && r.ok)), 0); });
+  } });
+A['resumen-dia-ver'] = () => { const dia = sumarDias(hoyISO(), -1);
+  verDoc('Resumen del día', docCorreo('Resumen del día', resumenDiaHtml(resumenDiaDatos(dia))), `Así llega a las 7:00 el de ayer (${esc(fechaCorta(dia))}).`); };
 
 R['informe-admin'] = {
   titulo:'Informe mensual del barrio', icon:'file', color:'brand', ancha:true, sub:p => nombreMesInf(/^\d{4}-\d{2}$/.test(p || '') ? p : mesAnterior(hoyISO().slice(0, 7))),

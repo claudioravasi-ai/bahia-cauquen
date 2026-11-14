@@ -428,7 +428,9 @@ const ADMIN_TABS = {
         <div class="card plana small" style="margin:0 0 10px">${I('info')} Los correos salen de la cuenta de Google con la que se <b>creó el proyecto</b> de Apps Script (si lo hiciste con ${esc(Store.s.config.garitaEmail || 'la casilla de la garita')}, salen de ahí). El correo de la Administración de arriba es el que <b>recibe</b> los avisos.</div>
         <div class="btns"><button type="button" class="btn btn-sm btn-sec" data-a="probar-correo">${I('send')}Probar el envío</button></div>
         <div id="probarCorreo"></div>
-        <label class="check" style="margin:12px 0 0"><input type="checkbox" name="parteTurnoCorreo" ${c.parteTurnoCorreo === true ? 'checked' : ''}><span>Al cerrarse cada turno de la garita, mandar el parte (guardias, novedades, policía, rondas y bitácora) al correo de la Administración</span></label></div>
+        <label class="check" style="margin:12px 0 0"><input type="checkbox" name="resumenDiaCorreo" ${motorActivo('resumen-dia') ? 'checked' : ''}><span>Todos los días a las 7:00, mandar el <b>resumen del día anterior</b> (turnos, novedades, policía y SOS) al correo de la Administración. Uno solo por día.</span></label>
+        <div class="btns" style="margin:6px 0 0"><button type="button" class="btn btn-sm btn-sec" data-a="resumen-dia-ver">${I('eye')}Ver el de ayer</button></div>
+        <label class="check" style="margin:12px 0 0"><input type="checkbox" name="parteTurnoCorreo" ${c.parteTurnoCorreo === true ? 'checked' : ''}><span>Además, al cerrarse cada turno de la garita, mandar el parte de ese turno (hasta 3 correos por día)</span></label></div>
       <div class="card"><h3>Cortes de luz, agua y gas</h3>
         <p class="muted small" style="margin-top:0">Todos los días a las 6 y a las 23, el Apps Script lee los cortes de agua de la DPOSS y los comunicados de la DPE (luz) y de Camuzzi (gas) que publican NotiTDF, Radio Fueguina y Tiempo Fueguino. Si un corte nombra al barrio (o a una de las zonas de abajo) o es para toda la ciudad, sale solo en la pizarra y el pizarrón con su lamparita, gotita o llamita titilando, y se borra cuando termina el corte (o a las 24 horas). Lo demás no se publica. Facebook no se puede leer desde un programa.</p>
         <div class="field"><label>Zonas que cuentan (separadas por coma)</label><input name="serviciosZonas" value="${esc(!c.serviciosZonas || c.serviciosZonas.trim() === 'Bahía Cauquén, Los Cauquenes' ? 'Cauquén, Los Cauquenes, Alimentador 11' : c.serviciosZonas)}" maxlength="300">
@@ -515,6 +517,7 @@ F['ajustes'] = d => {
     const vapid = String(d.pushVapid || '').replace(/\s+/g, '');
     if (vapid) c.pushVapid = vapid;
     c.parteTurnoCorreo = !!d.parteTurnoCorreo;
+    c.motor = Object.assign({}, c.motor || {}, { 'resumen-dia': !!d.resumenDiaCorreo });
     ['casas','datosDias'].forEach(k => { if (d[k] !== '' && d[k] !== undefined) c[k] = +d[k]; });
     c.recoleccion = {}; [0,1,2,3,4,5,6].forEach(i => { const v = String(d['rec' + i] || '').trim(); if (v) c.recoleccion[i] = v; });
     auditar(s, 'Cambió los ajustes del barrio', '');

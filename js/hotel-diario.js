@@ -163,8 +163,12 @@ const HotelDiario = {
        · espera a que la base termine de bajar lo del hotel (antes miraba a los 4 s de abrir la app,
          no veía la que ya estaba guardada y la armaba y la mandaba de nuevo: 4 correos el 06-11 a la mañana);
        · cada teléfono la intenta una sola vez por día, aunque se cierre y se abra la app. */
+    /* (14-11-2026) Desde el 07-11 no salía ninguna: la marca "saliendo" se guardaba dentro de la bitácora y,
+       si en esos segundos bajaba otra copia de la base, se perdía y el equipo se quedaba quieto. Ahora
+       decide la marca compartida del barrio (la misma de los avisos automáticos, con transacción). */
     const baseLista = typeof Nube === 'undefined' || !Nube.activa() || (Nube.listoParaMotor && Nube.listoParaMotor());
-    if (f && baseLista && !bitacoraHotelDe(f) && cuentaHotel() && HotelMotor.marcar('bd-' + f)) this.cerrarDia(f);
+    const g0 = f ? bitacoraHotelDe(f) : null, yaSalio = g0 && g0.mail && g0.mail.ok;
+    if (f && baseLista && !yaSalio && cuentaHotel() && HotelMotor.marcar('bd2-' + f)) this.cerrarDia(f);
     /* La agenda que aprobó el hotel se le abre a la garita (una vez por equipo) hasta que alguien toca "Recibido". */
     const ag = [sumarDias(hoy, 1), hoy].map(agendaDe).find(a => a && a.estado === 'aprobada' && !a.recibido && (a.fecha !== hoy || ahora < 12 * 60));
     if (!MODO_MANUAL && ag && document.visibilityState === 'visible' && !hojaAbierta() && (typeof turnoListo !== 'function' || turnoListo()) && HotelMotor.marcar('ag-g-' + ag.fecha + '-' + ag.aprobadaAt)){ AgendaVista.cat = 'todo'; setTimeout(() => this.abrir(ag.fecha), 600); }
@@ -172,18 +176,20 @@ const HotelDiario = {
       if (hotelDiario().some(x => x.fecha < lim)) Store.cambiar(s => { s.hotelDiario = aLista(s.hotelDiario).filter(x => x && !(x.fecha < lim)); }); }
   },
   async cerrarDia(f){
-    const doc = bitacoraDelDia(f, { garita:true });
-    Store.cambiar(s => { s.hotelDiario = aLista(s.hotelDiario); if (s.hotelDiario.some(x => x && x.id === doc.id)) return; s.hotelDiario.push({ ...doc, por:this.device }); });
-    /* Si dos equipos de la garita lo cerraron a la vez, manda el correo solo el que quedó anotado. */
-    await new Promise(ok => setTimeout(ok, 6000));
-    const g = bitacoraHotelDe(f); if (!g || g.por !== this.device || g.mail) return;
-    /* (07-11-2026) Antes de mandarlo se anota en la base "saliendo, por este equipo": otro teléfono que la
-       mire en ese momento ya no la manda. Si el correo falla queda "No salió" y la garita o el hotel
-       tocan "Mandarlo de nuevo"; la app no la reintenta sola, para no llenarle la casilla al hotel. */
-    Store.cambiar(s => { const x = aLista(s.hotelDiario).find(z => z && z.id === g.id); if (x && !x.mail) x.mail = { at:Date.now(), ok:false, enviando:true, por:this.device }; });
-    await new Promise(ok => setTimeout(ok, 3000));
-    const g2 = bitacoraHotelDe(f); if (!g2 || !g2.mail || !g2.mail.enviando || g2.mail.por !== this.device) return;
-    await mandarBitacoraHotel(f);
+    /* Una sola por día para todo el barrio: la gana un equipo de la garita con una transacción en
+       barrio/motorLog/bitacora-hotel-<día>. Los demás no hacen nada. Si el correo falla queda "No salió"
+       y la garita o el hotel tocan "Mandarlo de nuevo"; la app no la reintenta sola, para no llenarle
+       la casilla al hotel. */
+    if (typeof Nube !== 'undefined' && Nube.activa() && Nube.db){
+      let gane = false; try { gane = await Nube.reclamarMarca('bitacora-hotel-' + f); } catch(e){ console.warn('Bitácora del hotel: marca', e && e.message); }
+      if (!gane) return;
+    }
+    if (this.cerrando === f) return; this.cerrando = f;
+    setTimeout(() => { if (this.cerrando === f) this.cerrando = ''; }, 5 * MIN);
+    const ya = bitacoraHotelDe(f); if (ya && ya.mail && ya.mail.ok) return;
+    const doc = ya || { ...bitacoraDelDia(f, { garita:true }), por:this.device };
+    Store.cambiar(s => { s.hotelDiario = aLista(s.hotelDiario); if (!s.hotelDiario.some(x => x && x.id === doc.id)) s.hotelDiario.push(doc); });
+    await mandarBitacoraHotel(f, { doc });
   },
 };
 /* El motor del hotel ya corre cada minuto en el hotel y en la garita: se le suma esto. */
@@ -365,8 +371,9 @@ function bitacoraHotelHtml(b){
   <div style="margin-top:16px;padding:10px 12px;border-radius:10px;background:#f1f3f0;color:#6b7b79;font-size:10px">Bitácora armada sola por la app del barrio a las 23:59 con lo que registró la garita. No lleva nombres de huéspedes, DNI ni patentes de clientes (Ley 25.326). Si algún dato no coincide, escribile a la garita desde la app.</div></div>`;
 }
 const bhPdfDoc = cuerpo => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:A4;margin:10mm}body{margin:0;background:#fbfaf7}</style></head><body>${cuerpo}</body></html>`;
-async function mandarBitacoraHotel(f, { avisar = false } = {}){
-  const b = bitacoraHotelDe(f), h = cuentaHotel(); if (!b) return;
+async function mandarBitacoraHotel(f, { avisar = false, doc = null } = {}){
+  /* `doc`: la que se acaba de cerrar (aunque la copia local todavía no la tenga). */
+  const b = bitacoraHotelDe(f) || doc, h = cuentaHotel(); if (!b) return;
   const marcar = mail => Store.cambiar(s => { const x = aLista(s.hotelDiario).find(z => z && z.id === b.id); if (x) x.mail = mail; });
   if (!h || !h.email){ marcar({ at:Date.now(), ok:false, error:'La cuenta del hotel no tiene correo' }); if (avisar) toast('La cuenta del hotel no tiene correo cargado', 'mail'); return; }
   const html = bitacoraHotelHtml(b);

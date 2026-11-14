@@ -515,6 +515,11 @@ const L = [
     { t:'El informe del mes', x:'<b>"Informe de…"</b>: urgente, reclamable y solucionable, y después el detalle. El día 1 llega solo por correo.', s:'#cuerpo .cg-doc' },
     { t:'Correos enviados', x:'<b>"Correos enviados"</b>: todo lo que mandó la app con fecha y hora. <b>PDF</b> trae cada uno de la base.', s:'#cuerpo .cg-doc[data-v="correos-enviados"]' },
   ] },
+  { id:'resumen-dia', g:'admin', q:'u_admin', m:'admin', ir:'admin:ajustes', t:'El resumen del día por correo', d:'Uno solo a las 7:00, en vez del parte de cada turno.', p:[
+    { t:'Un correo por día', x:'Todos los días a las <b>7:00</b> te llega <b>un solo correo</b> con el día de ayer: lo que hay que mirar (SOS, rondas incompletas), los turnos con sus novedades y la policía.', s:'#cuerpo label.check:has(input[name="resumenDiaCorreo"])' },
+    { t:'Verlo antes', x:'<b>Tocá "Ver el de ayer"</b>: así es el que llega.', s:'#cuerpo [data-a="resumen-dia-ver"]', h:'tocar' },
+    { t:'Tal cual llega', x:'Arriba los números del día; después, lo que hay que mirar, los turnos y la policía. Si no lo querés, destildás la casilla y tocás <b>"Guardar ajustes"</b>.', s:'#hoja' },
+  ] },
   { id:'turnos-a', g:'admin', q:'u_admin', m:'admin', ir:'turnos', t:'Turnos y policía nocturna', d:'Horarios, noches y el mes del policía.', p:[
     { t:'Turnos en pestañas', x:'Arriba, lo de ahora en tarjetas grandes; abajo, las pestañas <b>Hoy · Policía · Calendario · Equipo · Mes</b>.', s:'#cuerpo .tg-pestanas', antes:"TV.tab='hoy';refrescar()" },
     { t:'El horario del policía', x:'En la pestaña <b>Policía</b>: <b>tocá "Cambiar el horario"</b>.', s:'#cuerpo [data-a="pn-horario"]', h:'tocar', antes:"TV.tab='policia';refrescar()" },
@@ -683,7 +688,8 @@ function prepararAdentro(){
     /* Con un turno abierto la garita sigue en él (como "Soy de ese turno: seguir"); si no hay, se abre uno. */
     turno(){ const t = turnoAbierto(); if (t){ Store.sesion.turnoId = t.id; Store.guardarSesion(); } else { Store.sesion.turnoId = ''; F['abrir-turno']({ turno:turnoDeAhora().nombre, g:['Juan Pérez', 'Ana Gómez'] }); } PILA.length = 0; pintar(); },
     sinTurno(){ Store.cambiar(s => { aLista(s.bitacora).forEach(b => { if (b && b.tipo === 'turno' && b.abre && !b.cerradoAt) b.cerradoAt = Date.now(); }); }); Store.sesion.turnoId = ''; Store.guardarSesion(); PILA.length = 0; pintar(); },
-    ir(v){ abrir(v); },
+    /* 'admin:ajustes' abre la ventana con su sub-sección (14-11-2026). */
+    ir(v){ const [a, b] = String(v).split(':'); abrir(a, b || ''); },
     /* (27-10) EL CHOFER DE LA VAN: los datos de ejemplo (Ramón, la Van 1, pases con código) y su pantalla, en el estado que pide la lección. */
     datosChofer(){
       const n = Date.now(), hoy = hoyISO();
