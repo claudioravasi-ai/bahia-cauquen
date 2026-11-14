@@ -212,7 +212,19 @@ function fraseDia(){
     : f ? 'Hoy la escribió otro vecino. Se borra sola a las 00:00 y ahí podés escribir vos.'
     : au ? `${esc(au.a)} · ${esc(au.o)}` : '';   /* (Claudio: "no hace falta aclararlo abajo") solo de quién es y de dónde sale */
   const n = Frase.letras(Frase.borrador);
-  return `<div class="sec fd-sec"><h2>Frase del día</h2><small>hasta las 00:00</small></div>
+  /* (14-11-2026, Claudio: "sigue ocupando mucho espacio; un renglón que diga frase del día y al tocarlo se
+     despliegue la pizarra") la pizarra va plegada en un renglón con el comienzo de la frase; se abre y se
+     cierra tocándolo, y cada teléfono recuerda cómo la dejó. */
+  const ab = Frase.abierta(), partes = ed ? null : f ? f.partes : au ? au.partes : null;
+  const txt = partes ? aLista(partes).map(x => x && x.t || '').join(' ').replace(/\s+/g, ' ').trim() : '';
+  const quien = f ? (f.de || '') : au ? au.a : '';
+  const renglon = `<button type="button" class="fd-renglon${ab ? ' abierta' : ''}" data-a="frase-abrir" aria-expanded="${ab}" aria-controls="fdCartel">
+      <span class="fd-r-ic" aria-hidden="true">✍️</span>
+      <span class="fd-r-txt">${txt ? `<b>«${esc(txt)}»</b>${quien ? `<small>${esc(quien)}</small>` : ''}` : `<b>${ed ? 'Estás escribiendo la frase de hoy' : 'Todavía nadie escribió la frase de hoy'}</b><small>Tocá para ver la pizarra</small>`}</span>
+      <span class="fd-r-fl">${ab ? 'Ocultar' : 'Ver'}<i aria-hidden="true">▾</i></span>
+    </button>`;
+  if (!ab) return `<div class="sec fd-sec"><h2>Frase del día</h2><small>hasta las 00:00</small></div>${renglon}`;
+  return `<div class="sec fd-sec"><h2>Frase del día</h2><small>hasta las 00:00</small></div>${renglon}
     <div class="fd-cartel${f && !mia ? ' bloqueada' : ''}" id="fdCartel">
       <div class="fd-texto" id="fdTexto"${ed ? ' data-fijo="ed"' : ''}>${dentro}</div>
       <button type="button" class="fd-borrador" id="fdBorrador" aria-label="Borrador: borra lo escrito"></button>
@@ -350,6 +362,12 @@ document.addEventListener('pointerdown', e => {
     }, 450);
   }
 });
+/* Plegar o desplegar la pizarra (solo en este teléfono; no guarda nada de la persona). */
+/* En el manual interactivo (?manual) no se recuerda: arranca plegada para que la lección pida tocar el renglón. */
+const FD_LLAVE = 'bhc.fd.abierta', FD_EN_MANUAL = /[?&]manual\b/.test(location.search);
+let fdAbiertaManual = false;
+Frase.abierta = () => { if (FD_EN_MANUAL) return fdAbiertaManual; try { return localStorage.getItem(FD_LLAVE) === '1'; } catch (e){ return false; } };
+A['frase-abrir'] = () => { const v = !Frase.abierta(); if (FD_EN_MANUAL) fdAbiertaManual = v; else try { localStorage.setItem(FD_LLAVE, v ? '1' : '0'); } catch (e){} refrescar(); };
 A['frase-cancelar'] = () => { Frase.editando = false; Frase.borrador = []; refrescar(); };
 A['frase-grabar'] = () => {
   const u = yo(), t = document.getElementById('fdLapiz'); if (!u || !t || !Frase.puede()) return;

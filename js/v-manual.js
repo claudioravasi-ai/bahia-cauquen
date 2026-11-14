@@ -534,8 +534,9 @@ const MANUAL_CAPS = [
   ], ir:[['abrir', 'gracias', 'Agradecer a quien trabaja']] },
   { id:'frase', icon:'edit', color:'brand', para:'vecinos', t:'Frase del día', s:'La pizarra de la portada: un vecino por día', b:[
     ['p', 'Debajo de la foto de la portada hay una pizarra de acrílico. Cada día, <b>el primer vecino que graba</b> escribe ahí una frase motivadora para todo el barrio. A las <b>00:00</b> se borra sola.'],
+    ['p', 'Para que no ocupe lugar, la pizarra viene <b>plegada en un renglón</b> que muestra el comienzo de la frase y quién la escribió. <b>Tocá el renglón</b> y se despliega; con <b>Ocultar</b> se vuelve a plegar. Tu teléfono recuerda si la dejaste abierta o cerrada.'],
     ['pasos', [
-      '<b>Tocá la pizarra</b> (si está en blanco). Aparecen <b>Cancelar</b> y <b>✓ Grabar</b> y un contador de letras: hasta <b>140</b>.',
+      'Abrí el renglón y <b>tocá la pizarra</b> (si está en blanco). Aparecen <b>Cancelar</b> y <b>✓ Grabar</b> y un contador de letras: hasta <b>140</b>.',
       'Para cambiar el color, <b>tocá las fibras</b> del estante: se abren tres botoncitos (<b>negro, rojo y azul</b>). Podés mezclar colores en la misma frase.',
       'Mientras escribís corregís libre, con el teclado o con el <b>borrador</b>: no se guarda nada hasta que tocás <b>✓ Grabar</b>. Si tocás Cancelar antes, no cuenta.',
       'Al grabar queda firmada sola con tu nombre, la inicial de tu apellido y tu lote. Ya grabada, no se cambia.',
