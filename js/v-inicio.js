@@ -2103,18 +2103,22 @@ function horaPasada(hhmm){
   return d.getTime();
 }
 const horaInput = ts => { const d = new Date(ts); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+/* (27-11-2026, Claudio: «se ven solo los últimos 8; los que vuelven hay
+   que cargarlos de nuevo») Antes quedaban en el orden de su PRIMERA noche y
+   se mostraban 8: el que venía seguido desde hace meses quedaba afuera. Ahora
+   cada uno lleva su última noche (ult), se ordenan por eso y se muestran todos. */
 function policiasConocidos(){
   const m = new Map();
   registrosTurno().slice().reverse().forEach(r => policiasDe(r).forEach(p => { const k = claveNombre(p.nombre); if (!k) return; const ya = m.get(k) || {};
-    m.set(k, { nombre:p.nombre, cargo:p.cargo || ya.cargo || '', matricula:p.matricula || ya.matricula || '', tel:p.tel || ya.tel || '', email:p.email || ya.email || '' }); }));
+    m.set(k, { nombre:p.nombre, cargo:p.cargo || ya.cargo || '', matricula:p.matricula || ya.matricula || '', tel:p.tel || ya.tel || '', email:p.email || ya.email || '', ult:Math.max(ya.ult || 0, p.entra || r.at || 0) }); }));
   /* La ficha de policías (22-10-2026, js/turnos-vivo.js) manda sobre lo que
      quedó en los servicios, y "Ya no viene" lo saca de los botones. */
   const fs = typeof fichaPolicias === 'function' ? fichaPolicias() : [];
   if (!fs.length) return m;
-  const out = new Map(), usadas = new Set(), deFicha = f => ({ nombre:f.nombre, cargo:f.cargo || '', matricula:f.matricula || '', tel:f.tel || '', email:f.email || '' });
+  const out = new Map(), usadas = new Set(), deFicha = (f, ult) => ({ nombre:f.nombre, cargo:f.cargo || '', matricula:f.matricula || '', tel:f.tel || '', email:f.email || '', ult:ult || 0 });
   m.forEach((v, k) => { const f = fs.find(x => x.k === k || claveNombre(x.nombre) === k); if (!f){ out.set(k, v); return; }
-    if (usadas.has(f.id)) return; usadas.add(f.id); if (!f.noViene) out.set(claveNombre(f.nombre), deFicha(f)); });
-  fs.forEach(f => { if (!usadas.has(f.id) && !f.noViene) out.set(claveNombre(f.nombre), deFicha(f)); });
+    if (usadas.has(f.id)) return; usadas.add(f.id); if (!f.noViene) out.set(claveNombre(f.nombre), deFicha(f, v.ult)); });
+  fs.forEach(f => { if (!usadas.has(f.id) && !f.noViene) out.set(claveNombre(f.nombre), deFicha(f, f.at)); });
   return out;
 }
 function resumenPolicia(t){
@@ -2557,13 +2561,13 @@ const correoValido = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
    para mandarle por WhatsApp (js/guardia.js). */
 A['policia-nuevo'] = () => {
   const t = turnoAbierto(); if (!t) return toast('Primero tiene que haber un turno abierto', 'clock');
-  pnConocidos = [...policiasConocidos().values()].reverse().slice(0, 8);
+  pnConocidos = [...policiasConocidos().values()].sort((a, b) => (b.ult || 0) - (a.ult || 0));
   hoja('Llegó la policía nocturna', `<form data-f="policia-nuevo" class="pn-form">
     ${cabNoche()}
-    ${pnConocidos.length ? `<div class="pn-lbl">¿Quién llega? Si ya vino, tocalo y se completa todo</div>
+    ${pnConocidos.length ? `<div class="pn-lbl">¿Quién llega? Si ya vino, tocalo y se completa todo${pnConocidos.length > 4 ? ` <span class="pn-cuantos">· ${pnConocidos.length} ya vinieron: deslizá o escribí su apellido abajo</span>` : ''}</div>
       <div class="pn-conocidos">${pnConocidos.map((p, i) => `<button type="button" class="pn-c" data-a="pn-elegir" data-i="${i}" style="--c:${colorDe(p.nombre)}"><span class="pn-ini">${esc(inicialesDe(p.nombre))}</span><b>${esc(p.nombre)}</b><small>${esc(pnCargoMat(p)) || 'Sin cargo ni matrícula'}</small></button>`).join('')}</div>` : ''}
     <div class="pn-datos">
-      <div class="field"><label>Nombre y apellido</label><input name="nombre" required maxlength="60" autocomplete="off" placeholder="Nombre y apellido" pattern=".*\\S+\\s+\\S+.*" title="Nombre y apellido completos"></div>
+      <div class="field"><label>Nombre y apellido</label><input name="nombre" data-pn-buscar required maxlength="60" autocomplete="off" placeholder="Nombre y apellido" pattern=".*\\S+\\s+\\S+.*" title="Nombre y apellido completos"></div>
       <div class="grid2">${campoCargoPolicia()}<div class="field"><label>Matrícula / legajo</label><input name="matricula" maxlength="20" autocomplete="off"></div></div>
       <div class="grid2"><div class="field"><label>Celular (para su tarjeta)</label><input name="tel" type="tel" inputmode="tel" maxlength="20" autocomplete="off" placeholder="2901 15 123456"></div>
         <div class="field"><label>Correo (para su constancia)</label><input name="email" type="email" inputmode="email" maxlength="80" autocomplete="off" value="${esc(correoSupervisionPolicia())}" title="Si el policía no deja el suyo, la constancia va a la supervisión de la policía"></div></div></div>

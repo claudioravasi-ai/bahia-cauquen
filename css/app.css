@@ -4831,6 +4831,8 @@ body.rk-arrastrando{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .pn-c b{font-size:12.5px;line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .pn-c small{font-size:11px;color:var(--muted)}
 .pn-c:active{transform:scale(.96)}
+.pn-c[hidden]{display:none}
+.pn-cuantos{font-weight:400;color:var(--muted)}
 .pn-c.on{border-color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--surface));box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
 .pn-ini{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:14px;color:#fff;background:var(--c,#163d73);box-shadow:0 0 0 3px color-mix(in srgb,var(--c,#163d73) 25%,transparent)}
 .pn-ini.lg{width:52px;height:52px;font-size:18px}

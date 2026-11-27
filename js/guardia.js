@@ -171,6 +171,13 @@ function pnPonerCargo(f, v){
 }
 /* Los que ya vinieron, para tocar y completar todo de una. */
 let pnConocidos = [];
+/* Al escribir el nombre quedan solo las fichitas que coinciden (27-11-2026:
+   ahora se muestran todos los que vinieron, no los últimos 8). */
+document.addEventListener('input', e => {
+  const x = e.target; if (!x || !x.matches || !x.matches('[data-pn-buscar]')) return;
+  const f = x.closest('form'), q = claveNombre(x.value); if (!f) return;
+  f.querySelectorAll('.pn-c').forEach(b => { const p = pnConocidos[+b.dataset.i], n = p ? claveNombre(p.nombre) : ''; b.hidden = !!q && !q.split(' ').every(w => n.includes(w)); });
+});
 A['pn-elegir'] = el => {
   const p = pnConocidos[+el.dataset.i], f = el.closest('form'); if (!p || !f) return;
   ['nombre', 'matricula', 'tel'].forEach(k => { if (f[k]) f[k].value = p[k] || ''; });
