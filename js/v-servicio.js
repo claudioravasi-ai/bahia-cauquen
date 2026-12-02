@@ -327,13 +327,55 @@ A['correo-elegir'] = el => {
     ${k === 'otro' ? `<div class="field"><label>¿Qué correo es?</label><input name="nombre" required maxlength="30" list="otrosCorreos" placeholder="DHL, Via Cargo, FedEx…"></div>
       <datalist id="otrosCorreos"><option>DHL</option><option>FedEx</option><option>UPS</option><option>Via Cargo</option><option>Cruz del Sur</option><option>Urbano</option><option>Credifin</option><option>Fast Mail</option></datalist>` : ''}
     <div class="grid2"><div class="field"><label>Hora de entrada</label><input name="hora" type="time" required value="${hora(Date.now())}"></div>
-      <div class="field"><label>Patente (opcional)</label><input name="patente" maxlength="10" style="text-transform:uppercase"></div></div>
+      <div class="field"><label>Patente (opcional)</label><input name="patente" maxlength="10" style="text-transform:uppercase" list="patCorreo" autocomplete="off"></div></div>
+    <div id="cePats">${chipsPatentesCorreo(k, '')}</div>
     <div class="field"><label>¿A qué lotes va? (opcional)</label><input name="lotes" maxlength="200" inputmode="text" placeholder="Ej: 12, 40, 133A">
       <div class="ayuda">A esas casas les llega "va a tu casa" al celular, como un WhatsApp: con la pantalla apagada, la app cerrada o la sesión cerrada (si activaron los avisos).</div></div>
     <p class="muted small" style="margin:0 0 12px">Al guardar, a todos les cruza el camión de ${esc(k === 'otro' ? 'correo' : e.n)} por la pantalla, con su bocina, hasta que registres la salida. Los lotes y la patente los ve solo la garita.</p>
     <button class="btn btn-pri btn-block">${I('login')}Registrar la entrada</button></form>`);
   const f = $('#hoja form[data-f="correo-entra"]');
   if (f && antes){ if (antes.hora) f.hora.value = antes.hora; f.patente.value = antes.patente || ''; f.lotes.value = antes.lotes || ''; }
+  /* En "Otro", las patentes dependen del nombre que escriba (DHL, Via Cargo…). */
+  if (f && f.nombre) f.nombre.addEventListener('input', () => { const c = $('#cePats'); if (c) c.innerHTML = chipsPatentesCorreo('otro', f.nombre.value, f.patente.value); });
+  if (f) f.patente.addEventListener('input', () => { const p = normPatente(f.patente.value);
+    document.querySelectorAll('#cePats .ce-pat').forEach(b => b.classList.toggle('on', b.dataset.p === p)); });
+  if (f && antes) f.patente.dispatchEvent(new Event('input'));
+};
+/* LAS PATENTES DE CADA CORREO (Claudio, 02-12: «que cada patente anotada ya
+   quede en la lista de ese correo, para elegirla y no anotarla cada vez»).
+   Salen del libro de guardia: cada entrada de correo con patente queda ahí
+   (solo lo leen la garita, la Administración y la supervisión). Las entradas
+   nuevas guardan la empresa; las viejas se reconocen por el correo o por el
+   texto «Ingreso de Andreani · …». Primero la última que vino. */
+const claveCorreo = (emp, nombre) => emp === 'otro' ? 'otro:' + normTxt(String(nombre || '').trim()) : emp;
+function patentesDeCorreo(emp, nombre){
+  const clave = claveCorreo(emp, nombre); if (clave === 'otro:') return [];
+  const porId = {}; aLista(Store.s.mensajeria).forEach(v => { if (v && v.id) porId[v.id] = v; });
+  const porNombre = {}; Object.keys(EMPRESAS_CORREO).forEach(x => { if (x !== 'otro') porNombre[normTxt(EMPRESAS_CORREO[x].n)] = x; });
+  const cuenta = new Map();
+  aLista(Store.s.bitacora).forEach(b => {
+    if (!b || !b.mensId || !b.patente) return;
+    let k;
+    if (b.emp) k = claveCorreo(b.emp, b.nombre);
+    else if (porId[b.mensId]) k = claveCorreo(porId[b.mensId].emp, porId[b.mensId].nombre);
+    else { const m = /^Ingreso de (.+?)(?: · | → )/.exec(b.texto || ''); if (!m) return; const n = normTxt(m[1].trim()); k = porNombre[n] || 'otro:' + n; }
+    const p = normPatente(b.patente); if (k !== clave || !p) return;
+    const c = cuenta.get(p) || { p, n:0, at:0 }; c.n++; c.at = Math.max(c.at, b.at || 0); cuenta.set(p, c);
+  });
+  return [...cuenta.values()].sort((a, b) => b.at - a.at).slice(0, 12);
+}
+function chipsPatentesCorreo(emp, nombre, elegida = ''){
+  const ls = patentesDeCorreo(emp, nombre), e = EMPRESAS_CORREO[emp] || EMPRESAS_CORREO.otro, sel = normPatente(elegida);
+  const lista = `<datalist id="patCorreo">${ls.map(x => `<option value="${esc(x.p)}">`).join('')}</datalist>`;
+  if (!ls.length) return lista;
+  return lista + `<div class="ce-pats" role="group" aria-label="Patentes ya anotadas"><span>Patentes de ${esc(emp === 'otro' ? String(nombre || '').trim() : e.n)} ya anotadas · tocá la que entró:</span>
+    <div class="ce-pats-l">${ls.map(x => `<button type="button" class="ce-pat${x.p === sel ? ' on' : ''}" data-a="correo-pat" data-p="${esc(x.p)}">${esc(x.p)}<small>${plural(x.n, 'vez', 'veces')}</small></button>`).join('')}</div></div>`;
+}
+A['correo-pat'] = el => {
+  const f = $('#hoja form[data-f="correo-entra"]'); if (!f) return;
+  const ya = normPatente(f.patente.value) === el.dataset.p;
+  f.patente.value = ya ? '' : el.dataset.p;
+  document.querySelectorAll('#cePats .ce-pat').forEach(b => b.classList.toggle('on', !ya && b === el));
 };
 /* Los lotes que escribió la garita: los que existen y los que no. */
 function lotesCorreo(txt){
@@ -372,7 +414,7 @@ F['correo-entra'] = (d, form) => {
     s.mensajeria = aLista(s.mensajeria).filter(x => x && Date.now() - (x.entra || 0) < 30 * DIA);
     v = { id:'co' + uid(), emp, entra, por:yo().id }; if (nombre) v.nombre = nombre;
     s.mensajeria.unshift(v); if (s.mensajeria.length > 150) s.mensajeria.length = 150;
-    s.bitacora.unshift({ id:uid(), autor:yo().id, tipo:'acceso', mensId:v.id, lotes, patente, at:Date.now(),
+    s.bitacora.unshift({ id:uid(), autor:yo().id, tipo:'acceso', mensId:v.id, emp, ...(nombre ? { nombre } : {}), lotes, patente, at:Date.now(),
       texto:`Ingreso de ${nombreCorreo(v)}${patente ? ' · ' + patente : ''}${lotes.length ? ' → ' + lotes.map(l => 'Lote ' + l).join(', ') : ''} · ${hora(entra)} h` });
     r = avisarLotesCorreo(s, v, lotes);
   });

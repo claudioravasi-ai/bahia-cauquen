@@ -1757,6 +1757,12 @@ button.notif > svg.i:last-child{width:17px;height:17px;color:var(--muted);flex:n
 .correo-cambiar{margin:0 0 14px}
 .correo-cambiar > span{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:0 2px 6px}
 .cc-tira{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.ce-pats{margin:-4px 0 12px}
+.ce-pats>span{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
+.ce-pats-l{display:flex;flex-wrap:wrap;gap:6px}
+.ce-pat{display:inline-flex;flex-direction:column;align-items:center;min-width:92px;padding:7px 10px;border-radius:10px;border:2px solid var(--line,#d5dbe1);background:#fff;font:800 15px/1.1 ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--ink,#1b2733);cursor:pointer}
+.ce-pat small{font:600 11px/1.2 system-ui,sans-serif;letter-spacing:0;color:var(--muted);margin-top:2px}
+.ce-pat.on{border-color:var(--ok);background:var(--ok-soft);box-shadow:0 0 0 3px var(--ok-soft)}
 .cc-op{all:unset;box-sizing:border-box;cursor:pointer;min-width:0;display:grid;place-items:center;height:38px;padding:4px 5px;border-radius:10px;background:#fff;border:1px solid var(--line-2);transition:transform .15s,border-color .15s,box-shadow .15s}
 .cc-op:hover,.cc-op:focus-visible{transform:translateY(-1px);border-color:var(--sky);box-shadow:0 4px 10px rgba(0,0,0,.08);outline:none}
 .cc-op img{height:auto;max-height:20px;max-width:100%;object-fit:contain}
