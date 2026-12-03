@@ -1760,9 +1760,19 @@ button.notif > svg.i:last-child{width:17px;height:17px;color:var(--muted);flex:n
 .ce-pats{margin:-4px 0 12px}
 .ce-pats>span{display:block;font-size:13px;color:var(--muted);margin:0 0 6px}
 .ce-pats-l{display:flex;flex-wrap:wrap;gap:6px}
-.ce-pat{display:inline-flex;flex-direction:column;align-items:center;min-width:92px;padding:7px 10px;border-radius:10px;border:2px solid var(--line,#d5dbe1);background:#fff;font:800 15px/1.1 ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--ink,#1b2733);cursor:pointer}
-.ce-pat small{font:600 11px/1.2 system-ui,sans-serif;letter-spacing:0;color:var(--muted);margin-top:2px}
+.ce-pat{display:inline-flex;align-items:stretch;border-radius:10px;border:2px solid var(--line,#d5dbe1);background:#fff;overflow:hidden}
+.ce-pat-b{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:88px;padding:7px 8px 7px 10px;border:0;background:none;font:800 15px/1.1 ui-monospace,Menlo,monospace;letter-spacing:.5px;color:var(--ink,#1b2733);cursor:pointer}
+.ce-pat-b small{font:600 11px/1.2 system-ui,sans-serif;letter-spacing:0;color:var(--muted);margin-top:2px}
+.ce-pat-x{display:grid;place-items:center;width:38px;min-height:44px;border:0;border-left:1px solid var(--line,#d5dbe1);background:#f6f7f9;color:var(--muted);cursor:pointer}
+.ce-pat-x svg.i{width:16px;height:16px}
+.ce-pat-x:hover,.ce-pat-x:focus-visible{background:#fdecec;color:#b3261e}
 .ce-pat.on{border-color:var(--ok);background:var(--ok-soft);box-shadow:0 0 0 3px var(--ok-soft)}
+.ce-pat.on .ce-pat-x{background:transparent}
+.ce-pat.preg{border-color:#b3261e;background:#fdecec;align-items:center;gap:6px;padding:4px 6px 4px 10px}
+.ce-pat-q{font:700 13px/1.2 system-ui,sans-serif;color:#7a1c16}
+.ce-pat-si,.ce-pat-no{min-height:36px;padding:0 12px;border-radius:8px;font:800 14px/1 system-ui,sans-serif;cursor:pointer}
+.ce-pat-si{border:0;background:#b3261e;color:#fff}
+.ce-pat-no{border:1px solid var(--line,#d5dbe1);background:#fff;color:var(--ink,#1b2733)}
 .cc-op{all:unset;box-sizing:border-box;cursor:pointer;min-width:0;display:grid;place-items:center;height:38px;padding:4px 5px;border-radius:10px;background:#fff;border:1px solid var(--line-2);transition:transform .15s,border-color .15s,box-shadow .15s}
 .cc-op:hover,.cc-op:focus-visible{transform:translateY(-1px);border-color:var(--sky);box-shadow:0 4px 10px rgba(0,0,0,.08);outline:none}
 .cc-op img{height:auto;max-height:20px;max-width:100%;object-fit:contain}

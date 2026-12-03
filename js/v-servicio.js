@@ -346,20 +346,26 @@ A['correo-elegir'] = el => {
    Salen del libro de guardia: cada entrada de correo con patente queda ahí
    (solo lo leen la garita, la Administración y la supervisión). Las entradas
    nuevas guardan la empresa; las viejas se reconocen por el correo o por el
-   texto «Ingreso de Andreani · …». Primero la última que vino. */
+   texto «Ingreso de Andreani · …». Primero la última que vino.
+   BORRAR (Claudio, 03-12: «que se puedan borrar»): la ✕ deja en el libro
+   un renglón «Patente … borrada de la lista de …» (patQuita). El libro no
+   pierde nada; la patente sale de la lista, y si ese camión vuelve a
+   entrar después, reaparece y cuenta desde ahí. */
 const claveCorreo = (emp, nombre) => emp === 'otro' ? 'otro:' + normTxt(String(nombre || '').trim()) : emp;
 function patentesDeCorreo(emp, nombre){
   const clave = claveCorreo(emp, nombre); if (clave === 'otro:') return [];
   const porId = {}; aLista(Store.s.mensajeria).forEach(v => { if (v && v.id) porId[v.id] = v; });
   const porNombre = {}; Object.keys(EMPRESAS_CORREO).forEach(x => { if (x !== 'otro') porNombre[normTxt(EMPRESAS_CORREO[x].n)] = x; });
-  const cuenta = new Map();
+  const cuenta = new Map(), quitada = {};
+  aLista(Store.s.bitacora).forEach(b => { const q = b && b.patQuita;
+    if (q && q.k === clave && q.p) quitada[q.p] = Math.max(quitada[q.p] || 0, b.at || 0); });
   aLista(Store.s.bitacora).forEach(b => {
     if (!b || !b.mensId || !b.patente) return;
     let k;
     if (b.emp) k = claveCorreo(b.emp, b.nombre);
     else if (porId[b.mensId]) k = claveCorreo(porId[b.mensId].emp, porId[b.mensId].nombre);
     else { const m = /^Ingreso de (.+?)(?: · | → )/.exec(b.texto || ''); if (!m) return; const n = normTxt(m[1].trim()); k = porNombre[n] || 'otro:' + n; }
-    const p = normPatente(b.patente); if (k !== clave || !p) return;
+    const p = normPatente(b.patente); if (k !== clave || !p || (b.at || 0) <= (quitada[p] || 0)) return;
     const c = cuenta.get(p) || { p, n:0, at:0 }; c.n++; c.at = Math.max(c.at, b.at || 0); cuenta.set(p, c);
   });
   return [...cuenta.values()].sort((a, b) => b.at - a.at).slice(0, 12);
@@ -368,14 +374,37 @@ function chipsPatentesCorreo(emp, nombre, elegida = ''){
   const ls = patentesDeCorreo(emp, nombre), e = EMPRESAS_CORREO[emp] || EMPRESAS_CORREO.otro, sel = normPatente(elegida);
   const lista = `<datalist id="patCorreo">${ls.map(x => `<option value="${esc(x.p)}">`).join('')}</datalist>`;
   if (!ls.length) return lista;
-  return lista + `<div class="ce-pats" role="group" aria-label="Patentes ya anotadas"><span>Patentes de ${esc(emp === 'otro' ? String(nombre || '').trim() : e.n)} ya anotadas · tocá la que entró:</span>
-    <div class="ce-pats-l">${ls.map(x => `<button type="button" class="ce-pat${x.p === sel ? ' on' : ''}" data-a="correo-pat" data-p="${esc(x.p)}">${esc(x.p)}<small>${plural(x.n, 'vez', 'veces')}</small></button>`).join('')}</div></div>`;
+  return lista + `<div class="ce-pats" role="group" aria-label="Patentes ya anotadas"><span>Patentes de ${esc(emp === 'otro' ? String(nombre || '').trim() : e.n)} ya anotadas · tocá la que entró (la ✕ la borra de la lista):</span>
+    <div class="ce-pats-l">${ls.map(x => `<span class="ce-pat${x.p === sel ? ' on' : ''}" data-p="${esc(x.p)}">${chipPatente(x)}</span>`).join('')}</div></div>`;
 }
+const chipPatente = x => `<button type="button" class="ce-pat-b" data-a="correo-pat" data-p="${esc(x.p)}">${esc(x.p)}<small>${plural(x.n, 'vez', 'veces')}</small></button><button type="button" class="ce-pat-x" data-a="correo-pat-quitar" data-p="${esc(x.p)}" aria-label="Borrar la patente ${esc(x.p)} de la lista">${I('x')}</button>`;
+/* Lo que está elegido en el formulario abierto: empresa, nombre (en «Otro») y patente. */
+const formCorreo = () => { const f = $('#hoja form[data-f="correo-entra"]'); return f ? { f, emp:f.dataset.emp, nombre:f.nombre ? f.nombre.value : '' } : null; };
+const pintarPatsCorreo = () => { const c = formCorreo(), box = $('#cePats'); if (c && box) box.innerHTML = chipsPatentesCorreo(c.emp, c.nombre, c.f.patente.value); };
 A['correo-pat'] = el => {
-  const f = $('#hoja form[data-f="correo-entra"]'); if (!f) return;
-  const ya = normPatente(f.patente.value) === el.dataset.p;
-  f.patente.value = ya ? '' : el.dataset.p;
-  document.querySelectorAll('#cePats .ce-pat').forEach(b => b.classList.toggle('on', !ya && b === el));
+  const c = formCorreo(); if (!c) return;
+  const ya = normPatente(c.f.patente.value) === el.dataset.p;
+  c.f.patente.value = ya ? '' : el.dataset.p;
+  document.querySelectorAll('#cePats .ce-pat').forEach(b => b.classList.toggle('on', !ya && b.dataset.p === el.dataset.p));
+};
+/* La ✕ no borra de una: la misma fichita pregunta «¿Borrar?» (Sí / No). */
+A['correo-pat-quitar'] = el => {
+  const chip = el.closest('.ce-pat'); if (!chip) return;
+  chip.classList.add('preg');
+  chip.innerHTML = `<span class="ce-pat-q">¿Borrar ${esc(chip.dataset.p)}?</span><button type="button" class="ce-pat-si" data-a="correo-pat-si" data-p="${esc(chip.dataset.p)}">Sí</button><button type="button" class="ce-pat-no" data-a="correo-pat-no">No</button>`;
+};
+A['correo-pat-no'] = () => pintarPatsCorreo();
+A['correo-pat-si'] = el => {
+  const c = formCorreo(), p = normPatente(el.dataset.p); if (!c || !p) return;
+  const k = claveCorreo(c.emp, c.nombre); if (k === 'otro:') return;
+  const quien = c.emp === 'otro' ? String(c.nombre).trim() : (EMPRESAS_CORREO[c.emp] || EMPRESAS_CORREO.otro).n;
+  Store.cambiar(s => {
+    s.bitacora.unshift({ id:uid(), autor:yo().id, tipo:'acceso', patQuita:{ k, p }, at:Date.now(),
+      texto:`Patente ${p} borrada de la lista de ${quien} (las entradas anteriores siguen en el libro)` });
+  });
+  if (normPatente(c.f.patente.value) === p) c.f.patente.value = '';
+  pintarPatsCorreo();
+  toast(`${p} ya no está en la lista de ${quien}. Si vuelve a entrar, la anotás de nuevo.`, 'check');
 };
 /* Los lotes que escribió la garita: los que existen y los que no. */
 function lotesCorreo(txt){
